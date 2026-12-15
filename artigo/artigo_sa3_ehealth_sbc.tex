@@ -1,0 +1,73 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{times}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\geometry{a4paper, top=3.5cm, bottom=2.5cm, left=3.0cm, right=3.0cm}
+\pagestyle{empty}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{Arquitetura SA3 Distribuída com gRPC para Controle de Acesso e Rastreabilidade de Prontuários Eletrônicos}}
+\author{\textbf{Ian Borges Martins}\\[4pt]
+\normalsize Curso de Graduação em Tecnologia / Computação — Sistemas Distribuídos\\
+\texttt{\small ian.martins@ehealth-sa3.edu.br}}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{list}{}{\leftmargin=0.8cm \rightmargin=0.8cm}
+\item \small\textbf{Resumo.} A digitalização de registros clínicos em ecossistemas hospitalares distribuídos demanda mecanismos rigorosos de segurança e baixa latência de comunicação. Este trabalho apresenta o projeto e a implementação em Java 21 de uma arquitetura SA3 (Autenticação, Autorização e Auditoria) baseada em gRPC e Protocol Buffers para mediação de acesso a Prontuários Eletrônicos de Pacientes (PEP). A solução emprega canal criptografado com TLS mútuo (mTLS), autenticação via tokens JWT em metadados RPC, autorização granular baseada em atributos (ABAC) por meio de interceptadores gRPC e trilha de auditoria imutável encadeada por hashes SHA-256 com relógio lógico de Lamport. Todo o ambiente é orquestrado em contêineres Docker isolados, demonstrando conformidade técnica e rastreabilidade alinhada à LGPD.
+\end{list}
+
+\begin{list}{}{\leftmargin=0.8cm \rightmargin=0.8cm}
+\item \small\textbf{Abstract.} The digitalization of clinical records in distributed hospital ecosystems demands strict security mechanisms and low-latency communication. This paper presents the design and Java 21 implementation of a distributed SA3 (Authentication, Authorization, and Auditing) architecture built with gRPC and Protocol Buffers to mediate access to Electronic Health Records (EHR). The solution combines mutual TLS (mTLS) transport encryption, JWT validation over RPC metadata, fine-grained Attribute-Based Access Control (ABAC) via gRPC server interceptors, and a tamper-evident SHA-256 hash-chained audit trail with Lamport logical clocks. Containerized with Docker Compose, the prototype enforces clinical shift, care-team binding, and auditability requirements aligned with Brazilian LGPD.
+\end{list}
+
+\section{Introdução}
+Sistemas modernos de saúde digital (\textit{E-Health}) operam por meio de arquiteturas distribuídas compostas por terminais clínicos, serviços de prontuário eletrônico, módulos de prescrição e plataformas de auditoria [Coulouris et al. 2013]. Nesse cenário, o Prontuário Eletrônico do Paciente (PEP) concentra dados pessoais sensíveis protegidos pela Lei Geral de Proteção de Dados Pessoais (LGPD — Lei nº 13.709/2018), exigindo controle rigoroso sobre quem acessa cada registro, sob quais condições contextuais e com qual justificativa assistencial [Brasil 2018].
+
+Abordagens tradicionais baseadas exclusivamente em controle de acesso por papéis (RBAC) mostram-se insuficientes no ambiente hospitalar: embora identifiquem que um usuário é médico, não impedem, isoladamente, que esse profissional consulte prontuários de pacientes de outros setores ou fora de sua jornada de plantão [Hu et al. 2014]. Além disso, integrações internas baseadas em APIs REST sobre JSON sofrem com sobrecarga de serialização textual e ausência de contratos tipados estritamente validados em tempo de compilação [Indrasiri e Kuruppu 2020].
+
+Diante desse desafio, este trabalho propõe e implementa um serviço distribuído seguindo o modelo \textbf{SA3} (Autenticação, Autorização e Auditoria) sobre \textbf{gRPC} em Java 21, integrando JWT, ABAC via interceptadores gRPC, mTLS e trilha de auditoria imutável com ordenação causal por relógios lógicos de Lamport.
+
+\section{Fundamentação Teórica}
+\subsection{Comunicação Distribuída com gRPC e Protocol Buffers}
+O gRPC utiliza o protocolo HTTP/2 como camada de transporte — provendo multiplexação de requisições em uma única conexão TCP, compressão de cabeçalhos (HPACK) e suporte nativo a \textit{streaming} [Indrasiri e Kuruppu 2020]. Os contratos de serviço e mensagens são especificados em arquivos \texttt{.proto} por meio da linguagem \textit{Protocol Buffers}, cuja serialização binária reduz o tamanho dos pacotes transmitidos e o tempo de \textit{parsing} [Tanenbaum e Van Steen 2017].
+
+\subsection{Arquitetura SA3 e ABAC}
+A arquitetura SA3 organiza a proteção de recursos em três pilares: Autenticação via tokens JWT (RFC 7519) [Jones et al. 2015], Autorização dinâmica via modelo ABAC sobre atributos de sujeito, recurso, ação e ambiente [Hu et al. 2014], e Auditoria rastreável, protegidos em trânsito por TLS 1.3 / mTLS (RFC 8446) [Rescorla 2018].
+
+\subsection{Ordenação Temporal e Auditoria Imutável}
+A adoção de um relógio lógico de Lamport [Lamport 1978] preserva a relação causal entre operações concorrentes em nós distintos. Combinado a carimbos físicos UTC e ao encadeamento SHA-256, qualquer adulteração retroativa invalida toda a cadeia subsequente.
+
+\section{Tecnologias e Ferramentas Utilizadas}
+O protótipo foi implementado em Java 21 (LTS) com Apache Maven 3.9, \texttt{grpc-java 1.68.0}, \texttt{JJWT 0.12.6} (HS256), \texttt{Jackson 2.17.2}, JUnit 5, OpenSSL e Docker / Docker Compose.
+
+\section{Metodologia de Desenvolvimento e Arquitetura Proposta}
+O desenvolvimento seguiu metodologia \textit{contract-first} em sete marcos versionados em Git. As chamadas ao serviço \texttt{MedicalRecordService} percorrem sequencialmente \texttt{JwtAuthServerInterceptor} e \texttt{AbacAuthorizationInterceptor} via \texttt{ServerInterceptors.interceptForward}, bloqueando acessos sem token válido (\texttt{UNAUTHENTICATED}) ou fora das políticas de vínculo e plantão (\texttt{PERMISSION\_DENIED}) antes de alcançar a camada de negócio, com registro integral no \texttt{AuditTrailService}.
+
+\section{Análise Crítica dos Resultados}
+Para verificação da arquitetura proposta, foram estruturados uma suíte JUnit 5 (\texttt{Sa3SecurityTest}) e seis cenários ponta a ponta no cliente demonstrativo sobre rede isolada Docker Compose com mTLS. A validação JWT \textit{stateless} em $O(1)$ e a serialização binária sobre HTTP/2 favorecem escalabilidade e baixa latência. Como limitações, destacam-se a persistência local em JSON Lines (substituível por barramento distribuído como Kafka em escala multi-nó) e a ausência de lista distribuída para revogação imediata de JWTs antes da expiração.
+
+\section{Considerações Finais}
+A arquitetura SA3 proposta combina contratos tipados via gRPC, interceptação transparente, políticas contextuais ABAC e auditoria imutável encadeada por SHA-256, estabelecendo uma base sólida para sistemas de prontuário eletrônico em conformidade com a LGPD.
+
+\begin{thebibliography}{9}
+\bibitem{brasil2018} BRASIL. \textit{Lei nº 13.709, de 14 de agosto de 2018 (LGPD)}. Diário Oficial da União, Brasília, DF, 2018.
+\bibitem{coulouris2013} COULOURIS, G. et al. \textit{Sistemas Distribuídos: Conceitos e Projeto}. 5. ed. Bookman, 2013.
+\bibitem{hu2014} HU, V. C. et al. \textit{Guide to Attribute Based Access Control (ABAC) Definition and Considerations}. NIST SP 800-162, 2014.
+\bibitem{indrasiri2020} INDRASIRI, K.; KURUPPU, D. \textit{gRPC: Up and Running}. O'Reilly Media, 2020.
+\bibitem{jones2015} JONES, M.; BRADLEY, J.; SAKIMURA, N. \textit{JSON Web Token (JWT)}. IETF RFC 7519, 2015.
+\bibitem{lamport1978} LAMPORT, L. Time, clocks, and the ordering of events in a distributed system. \textit{Communications of the ACM}, v. 21, n. 7, p. 558--565, 1978.
+\bibitem{rescorla2018} RESCORLA, E. \textit{The Transport Layer Security (TLS) Protocol Version 1.3}. IETF RFC 8446, 2018.
+\bibitem{tanenbaum2017} TANENBAUM, A. S.; VAN STEEN, M. \textit{Distributed Systems: Principles and Paradigms}. 3. ed., 2017.
+\end{thebibliography}
+\end{document}
