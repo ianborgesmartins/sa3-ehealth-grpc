@@ -1,0 +1,62 @@
+services:
+  sa3-cert-init:
+    build: .
+    container_name: ehealth-sa3-cert-init
+    entrypoint: ["/app/generate-certs.sh", "/app/certs"]
+    volumes:
+      - sa3_certs:/app/certs
+    networks:
+      - ehealth_sa3_net
+
+  sa3-server:
+    build: .
+    container_name: ehealth-sa3-server
+    depends_on:
+      sa3-cert-init:
+        condition: service_completed_successfully
+    environment:
+      GRPC_PORT: "8443"
+      CERTS_DIR: "/app/certs"
+      MTLS_ENABLED: "true"
+      AUDIT_FILE_PATH: "/app/data/audit_trail.jsonl"
+      JWT_SECRET: "EHealth-SA3-Distributed-Hospital-Secret-Key-256Bits-Minimum-Length!"
+      # Fixa hora simulada em 14h para reproduzir deterministicamente bloqueio de plantão noturno (20h-06h)
+      HOSPITAL_SIMULATED_HOUR: "14"
+    ports:
+      - "8443:8443"
+    volumes:
+      - sa3_certs:/app/certs:ro
+      - sa3_audit_data:/app/data
+    networks:
+      - ehealth_sa3_net
+
+  sa3-client:
+    build: .
+    container_name: ehealth-sa3-client
+    depends_on:
+      - sa3-server
+    environment:
+      GRPC_HOST: "sa3-server"
+      GRPC_PORT: "8443"
+      CERTS_DIR: "/app/certs"
+      MTLS_ENABLED: "true"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[CLIENT] Aguardando servidor gRPC em sa3-server:8443..."
+        until nc -z sa3-server 8443; do sleep 1; done
+        sleep 1
+        java -cp /app/sa3-ehealth-grpc.jar br.edu.ehealth.sa3.client.EHealthSa3Client
+    volumes:
+      - sa3_certs:/app/certs:ro
+    networks:
+      - ehealth_sa3_net
+
+volumes:
+  sa3_certs:
+  sa3_audit_data:
+
+networks:
+  ehealth_sa3_net:
+    driver: bridge
