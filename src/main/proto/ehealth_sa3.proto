@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package ehealth.sa3;
+
+option java_multiple_files = true;
+option java_package = "br.edu.ehealth.sa3.proto";
+option java_outer_classname = "EHealthSa3Proto";
+
+// Serviço de Autenticação responsável por emitir tokens JWT assinados
+service AuthService {
+  rpc Authenticate (AuthRequest) returns (AuthResponse);
+}
+
+// Serviço Protegido de Prontuários Eletrônicos e Rastreabilidade (ABAC + Auditoria)
+service MedicalRecordService {
+  // Leitura de prontuário (sujeita a regras ABAC por vínculo e plantão)
+  rpc GetRecord (GetRecordRequest) returns (MedicalRecordResponse);
+
+  // Atualização clínica ou registro de enfermagem (controle granular por papel e atributos)
+  rpc UpdateRecord (UpdateRecordRequest) returns (UpdateRecordResponse);
+
+  // Streaming em tempo real da trilha de auditoria imutável (restrito a AUDITOR)
+  rpc StreamAuditLogs (AuditQueryRequest) returns (stream AuditLogEntry);
+}
+
+message AuthRequest {
+  string professional_id = 1;
+  string password = 2;
+}
+
+message AuthResponse {
+  string jwt_token = 1;
+  string professional_id = 2;
+  string role = 3;
+  string department = 4;
+  int32 shift_start_hour = 5;
+  int32 shift_end_hour = 6;
+  int64 expires_at_epoch_ms = 7;
+}
+
+message GetRecordRequest {
+  string patient_id = 1;
+}
+
+message MedicalRecordResponse {
+  string patient_id = 1;
+  string patient_name = 2;
+  string department = 3;
+  string attending_doctor_id = 4;
+  string diagnosis = 5;
+  string prescription = 6;
+  string vital_signs = 7;
+  string last_updated_by = 8;
+  string last_updated_at = 9;
+}
+
+message UpdateRecordRequest {
+  string patient_id = 1;
+  string diagnosis = 2;
+  string prescription = 3;
+  string vital_signs = 4;
+}
+
+message UpdateRecordResponse {
+  bool success = 1;
+  string message = 2;
+  MedicalRecordResponse updated_record = 3;
+}
+
+message AuditQueryRequest {
+  string filter_user_id = 1;
+  string filter_outcome = 2;
+  bool verify_hash_chain = 3;
+}
+
+message AuditLogEntry {
+  int64 sequence_number = 1;
+  int64 logical_timestamp = 2;
+  string physical_timestamp = 3;
+  string user_id = 4;
+  string role = 5;
+  string operation = 6;
+  string resource_id = 7;
+  string origin_ip = 8;
+  string origin_node = 9;
+  string outcome = 10;
+  string reason = 11;
+  string previous_hash = 12;
+  string record_hash = 13;
+  bool chain_verified = 14;
+}
