@@ -23,7 +23,7 @@ Este projeto implementa um protótipo funcional em **Java 21** de uma arquitetur
      - **ENFERMEIRO:** lê prontuários e registra sinais vitais de pacientes alocados em seu setor e plantão; bloqueado para alterar diagnóstico ou prescrição médica.
      - **AUDITOR:** consulta a trilha de auditoria via streaming (`StreamAuditLogs`) e inspeciona prontuários em modo somente leitura; bloqueado para escrita clínica.
 4. **Auditoria Imutável e Rastreável:**
-   - `AuditTrailService` persiste registros em formato append-only (`audit_trail.jsonl`) contendo: número de sequência, **relógio lógico de Lamport**, **timestamp físico UTC**, `userId`, `role`, operação RPC, recurso alvo, IP/nó de origem, resultado (`SUCCESS`, `DENIED_AUTH`, `DENIED_ABAC`), motivo e **encadeamento criptográfico SHA-256** (`previousHash` $\rightarrow$ `recordHash`) para detecção de adulterações.
+   - `AuditTrailService` persiste registros em formato append-only (`audit_trail.jsonl`) contendo: número de sequência, **relógio lógico de Lamport**, **timestamp físico UTC**, `userId`, `role`, operação RPC, recurso alvo, IP/nó de origem, resultado (`SUCCESS`, `DENIED_AUTH`, `DENIED_ABAC`), motivo e **encadeamento criptográfico SHA-256** (`previousHash -> recordHash`) para detecção de adulterações.
 5. **Segurança de Transporte (TLS / mTLS) e Docker:**
    - Certificados X.509 (CA hospitalar, servidor e cliente em formato PKCS#8) gerados automaticamente por `scripts/generate-certs.sh` em contêiner init (`sa3-cert-init`).
    - Rede isolada `ehealth_sa3_net` orquestrada via `docker-compose.yml`.
@@ -35,9 +35,8 @@ Este projeto implementa um protótipo funcional em **Java 21** de uma arquitetur
 ```text
 sa3-ehealth-grpc/
 ├── artigo/
-│   ├── artigo_sa3_ehealth_sbc.html          # Fonte HTML formatado no padrão SBC
-│   ├── artigo_sa3_ehealth_sbc.tex           # Versão LaTeX no padrão SBC
-│   └── artigo_sa3_ehealth_sbc.pdf           # Artigo técnico-científico (5 páginas, padrão SBC)
+│   ├── artigo_sa3_ehealth_sbc.tex                           # Versão LaTeX no padrão SBC
+│   └── Artigo_SA3_EHealth_gRPC_Ian_Borges_Martins.pdf       # Artigo técnico-científico (6 páginas, padrão SBC)
 ├── scripts/
 │   └── generate-certs.sh                    # Geração automática da CA e certificados TLS/mTLS
 ├── src/
